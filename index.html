@@ -74,7 +74,7 @@ input:focus{outline:none;border-color:#2F6650;background:#fff}
 button.go{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 18px;background:#2F6650;color:#fff;cursor:pointer;white-space:nowrap}
 button.ghost{font:inherit;font-size:13px;border:0;background:none;color:#55625B;text-decoration:underline;cursor:pointer;margin-top:8px}
 .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #E1E6E2;display:flex;justify-content:center;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
-.tabs div{flex:1;max-width:115px;text-align:center;font-size:11px;color:#55625B;cursor:pointer;padding:4px}
+.tabs div{flex:1;max-width:115px;text-align:center;font-size:11px;color:#55625B;cursor:pointer;padding:4px 0;white-space:nowrap}
 .tabs div b{display:block;font-size:20px;margin-bottom:2px}
 .tabs div.on{color:#1F4D3A;font-weight:700}
 .loading{display:grid;place-items:center;height:70vh;color:#55625B}
@@ -101,6 +101,9 @@ input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:#2F
 .cbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .cbtn{font-size:13px;font-weight:600;padding:8px 12px;border-radius:99px;background:#E6F1EA;color:#1F4D3A;text-decoration:none}
 .addl{font-size:12px;color:#2F6650;cursor:pointer;text-transform:none;letter-spacing:0}
+.cmp{width:100%;border-collapse:collapse;font-size:13px}.cmp th{text-align:right;font-size:12px;color:#55625B;padding:6px 0 6px 8px}.cmp td{padding:9px 0 9px 8px;border-top:1px solid #E1E6E2;text-align:right;font-weight:600;vertical-align:top;white-space:nowrap}
+.cmp td:first-child,.cmp th:first-child{text-align:left;font-weight:400;padding-left:0;white-space:normal}.cmp .w{color:#2F6650}.cmp .w:before{content:'● ';font-size:9px;vertical-align:2px}
+.vs{padding:12px 0;border-top:1px solid #E1E6E2;font-size:14px}.vs:first-of-type{border-top:0}
 </style>
 </head>
 <body>
@@ -167,7 +170,7 @@ function has(x){return x!=null&&x!==''}
 function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(function(){e.classList.remove('show')},1800)}
 function call(fn,args,msg){
   document.getElementById('app').classList.add('busy');
-  var r=google.script.run.withSuccessHandler(function(d){D=d;document.getElementById('app').classList.remove('busy');render();if(msg)toast(msg)})
+  var r=google.script.run.withSuccessHandler(function(d){D=d;KS=null;document.getElementById('app').classList.remove('busy');render();if(msg)toast(msg)})
     .withFailureHandler(function(e){document.getElementById('app').classList.remove('busy');toast('Error: '+e.message)});
   r[fn].apply(r,args);
 }
@@ -208,11 +211,12 @@ function cubreEn(E,i){
 }
 
 function render(){
-  var t=[['inicio','🏡','Inicio'],['ahorro','💰','Ahorro'],['pend','✅','Pendientes'],['pagos','🧾','Pagos'],['mas','⋯','Más']];
+  var t=[['inicio','🏡','Inicio'],['ahorro','💰','Ahorro'],['pend','✅','Pendientes'],['pagos','🧾','Pagos'],['kire','⛰️','Kirë'],['mas','⋯','Más']];
   document.getElementById('tabs').innerHTML=t.map(function(x){return '<div class="'+(TAB==x[0]?'on':'')+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+'</div>'}).join('');
-  var h={inicio:vInicio,ahorro:vAhorro,pend:vPend,pagos:vPagos,mas:vMas}[TAB]();
+  var h={inicio:vInicio,ahorro:vAhorro,pend:vPend,pagos:vPagos,kire:vKire,mas:vMas}[TAB]();
   document.getElementById('app').innerHTML=h;
   if(TAB=='mas'&&SUB=='sim')simUpd();
+  if(TAB=='kire'&&D.kire&&D.kire.length)kUpd();
 }
 function go(t){TAB=t;render();window.scrollTo(0,0)}
 
@@ -483,6 +487,76 @@ function vContactos(){
   return h;
 }
 function guardarContacto(tipo,id){if(!gv('nombre')){toast('Escribe el nombre');return}guardarItem('App Contactos',[id,tipo,gv('nombre'),gv('rol'),gv('tel'),gv('correo'),gv('link'),gv('nota')])}
+
+/* ---------- Kirë ---------- */
+var KS=null, KSEG=0.000508, KOBRA=10; // KOBRA: meses de construcción
+function kMes(i){return MESES[i%12]+' '+Math.floor(i/12)}
+function kv(){var o={};D.kire.forEach(function(x){if(x.tipo=='dato')o[x.id]=Number(x.valor)||0});return o}
+function kProy(o,quien){
+  var P=D.plan, T=quien=='T', precio=T?P.lote:o.precio, pr=(T?10:o.prima)/100, pc=o.primaCasa/100, fijo=T?135:o.condo;
+  var casa=T?(o.m2*o.costo+17500)*(1+o.imprev/100)+26250:(o.m2*o.costo+o.otros)*(1+o.imprev/100)+o.suelo+o.diseno;
+  var q=function(x){return annu(x,o.tasa/1200,o.plazo*12)+x*KSEG}, pl=precio*(1-pr), pk=casa*(1-pc);
+  var z={quien:quien,precio:precio,casa:casa,prestL:pl,prestC:pk,deuda:pl+pk,fijo:fijo,qL:q(pl)+fijo,qT:q(pl+pk)+fijo};
+  z.dl=[['Prima del lote ('+Math.round(pr*100)+'%)',precio*pr],['Traspaso y escritura (≈3,5%)',precio*.035],['Formalización del crédito (≈2,5%)',pl*.025],['Avalúo',400]];
+  z.dc=[['Prima de la casa ('+Math.round(pc*100)+'%)',casa*pc],['Formalización del crédito (≈2,5%)',pk*.025],['Avalúo de planos',500]];
+  var sum=function(a){return a.reduce(function(s,x){return s+x[1]},0)};
+  z.lote=sum(z.dl); z.casaE=sum(z.dc);
+  if(T) z.lote-=D.pagos.filter(function(x){return x.pagado&&/^1\./.test(x.etapa)}).reduce(function(s,x){return s+x.monto},0);
+  // mes a mes, desde el primer mes sin registro en Ahorro
+  var hechos=D.ahorro.filter(function(m){return has(m.real)}).length, i0=2026*12+11+hechos, bal=calc().hoyTot, ent=T?0:Math.floor(o.entrega/100)*12+o.entrega%100-1;
+  z.hoy=bal; z.fl=z.fc=z.fm=z.fk=null; z.mes=[];
+  for(var i=i0;i<i0+120;i++){
+    var a=D.ahorro[i-(2026*12+11)], extra=a&&!has(a.realC)?a.metaC/P.tc:0, q0=0, ev='';
+    if(z.fc!=null) q0=i>=z.fm?z.qT:z.qL+(z.qT-z.qL)/2; else if(z.fl!=null) q0=z.qL;
+    bal+=o.ahorro+extra-q0;
+    if(z.fl==null){ if(z.listoL==null&&bal>=o.fondo+z.lote)z.listoL=i; if(bal>=o.fondo+z.lote&&i>=ent){bal-=z.lote;z.fl=i;ev='🏞️ Firman el lote'} }
+    else if(z.fc==null){ if(bal>=o.fondo+z.casaE){bal-=z.casaE;z.fc=i;z.fm=i+KOBRA;ev='🏗️ Firman la casa'} }
+    else { if(i==z.fm)ev='🏡 Se pasan'; if(!T&&z.fk==null&&i>=z.fm&&bal>=o.fondo+o.carro){bal-=o.carro;z.fk=i;ev=(ev?ev+' · ':'')+'🚗 Segundo carro'} }
+    z.mes.push({i:i,q:q0,bal:bal,ev:ev});
+    if(z.fm!=null&&i>=z.fm&&(T||z.fk!=null))break;
+  }
+  return z;
+}
+function vKire(){
+  var h='<h1>⛰️ Kirë</h1><div class="sub">Lote 10 · Poasito, Alajuela · 1.094,7 m²</div>';
+  if(!D.kire||!D.kire.length)return h+'<div class="card" style="margin-top:16px"><div class="muted">Falta la pestaña “App Kirë” en el Google Sheet.</div></div>';
+  if(!KS)KS=kv();
+  var sl=function(id,lab,min,max,step,val){return '<div class="sl"><div class="row"><span>'+lab+'</span><b id="kt_'+id+'"></b></div><input type="range" id="k_'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'" oninput="kMove(\''+id+'\',this.value)"></div>'};
+  var ck=D.kire.filter(function(x){return x.tipo=='check'}), n=ck.filter(function(x){return x.valor===true}).length;
+  return h+'<div id="kout"></div><div class="card"><h3>Muevan los números</h3><div class="muted">Todo lo de arriba cambia al instante.</div>'+
+  sl('ahorro','Ahorro por mes',800,3500,50,KS.ahorro)+sl('fondo','Fondo de emergencia',3000,30000,1000,KS.fondo)+
+  sl('entrega','Entrega del lote en Kirë',2027*12+5,2029*12+11,1,Math.floor(KS.entrega/100)*12+KS.entrega%100-1)+
+  sl('m2','m² de la casa (en los dos lotes)',50,120,2,KS.m2)+sl('tasa','Tasa de interés',6,12,.25,KS.tasa)+sl('suelo','Suelo y pilotes en Kirë',5000,60000,1000,KS.suelo)+
+  '<button class="go" style="width:100%;margin-top:8px" onclick="kSave()">Guardar estos valores</button><button class="ghost" onclick="KS=null;render()">Volver a los guardados</button></div>'+
+  '<div class="sec row"><span>Antes de firmar Kirë</span><span>'+n+' de '+ck.length+'</span></div>'+
+  ck.map(function(x){return '<div class="item '+(x.valor===true?'done':'')+'" onclick="kCheck(\''+x.id+'\','+(x.valor!==true)+')"><div class="chk">'+(x.valor===true?'✓':'')+'</div><div><div class="t">'+esc(x.concepto)+'</div>'+(x.nota?'<div class="muted">'+esc(x.nota)+'</div>':'')+'</div></div>'}).join('');
+}
+function kCheck(id,v){var c={};c[id]=v;call('setKire',[c],v?'¡Listo! ✓':'Desmarcada')}
+function kSave(){var c={};['ahorro','fondo','entrega','m2','tasa','suelo'].forEach(function(k){c[k]=KS[k]});call('setKire',[c],'Guardado ✓')}
+function kMove(id,v){v=Number(v);KS[id]=id=='entrega'?Math.floor(v/12)*100+v%12+1:v;kUpd()}
+var KO={}; function kTog(i){KO[i]=!KO[i];kUpd()}
+function kUpd(){
+  var o=KS, K=kProy(o,'K'), T=kProy(o,'T'), f=function(i){return i==null?'Más de 10 años':kMes(i)}, t=function(id,x){document.getElementById('kt_'+id).textContent=x};
+  t('ahorro',fmt(o.ahorro));t('fondo',fmt(o.fondo));t('entrega',kMes(Math.floor(o.entrega/100)*12+o.entrega%100-1));t('m2',o.m2+' m²');t('tasa',String(o.tasa).replace('.',',')+'%');t('suelo',fmt(o.suelo));
+  var meta=o.fondo+K.lote, falta=Math.max(0,meta-K.hoy);
+  var h='<div class="hero"><div class="lbl">Próxima meta · Firmar el lote</div><div class="big">'+(falta<1?'✓ '+fmt(meta):fmt(falta))+'</div><div class="small">'+(falta<1?'ya lo tienen':'faltan de '+fmt(meta)+' (lote '+fmt(K.lote)+' + fondo '+fmt(o.fondo)+')')+'</div>'+
+  '<div class="bar"><i style="width:'+Math.min(100,K.hoy/meta*100)+'%"></i></div><div class="small">Ahorrado hoy: <b>'+fmt(K.hoy)+'</b>, colones incluidos</div>'+
+  '<div class="small" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.2)">'+(K.fl==null?'⚠️ Con este ahorro no se llega en 10 años':(K.listoL<K.fl?'📅 Completo en <b>'+f(K.listoL)+'</b>. Siguen ahorrando hasta la entrega, en <b>'+f(K.fl)+'</b>':'📅 Se completa en <b>'+f(K.fl)+'</b>'))+'</div></div>';
+  var ce=[['🏞️','Firmar el lote',K.lote,K.fl,K.dl,'Hasta la entrega no pagan cuota, si el banco desembolsa ese día.'],['🏗️','Firmar la casa',K.casaE,K.fc,K.dc,'Casa de '+o.m2+' m²: '+fmt(K.casa)+' con suelo, diseño e imprevistos. Si el banco no reconoce el diseño que ya pagaron, sumen hasta '+fmt(o.diseno*(1-o.primaCasa/100))+'.'],['🏡','Pasarse a vivir',0,K.fm,[],'Unos '+KOBRA+' meses de obra. La cuota va subiendo según desembolsa el banco.'],['🚗','Segundo carro',o.carro,K.fk,[],'Eléctrico usado, de contado, después de pasarse.']];
+  h+='<div class="card"><h3>El plan, paso a paso</h3>'+ce.map(function(e,i){return '<div class="stage" onclick="kTog('+i+')" style="cursor:pointer"><div class="row"><div><div style="font-weight:600">'+e[0]+' '+e[1]+' <span class="muted">'+(KO[i]?'▴':'▾')+'</span></div><div class="muted">'+(e[2]?fmt(e[2])+' de ahorro':'Sin pago nuevo de ahorro')+'</div></div><b style="white-space:nowrap">'+f(e[3])+'</b></div>'+(KO[i]?'<div class="det">'+e[4].map(function(d){return '<div class="drow"><div class="row"><span>'+d[0]+'</span><b>'+fmt(d[1])+'</b></div></div>'}).join('')+'<div class="drow muted">'+e[5]+'</div></div>':'')+'</div>'}).join('')+
+  '<div class="muted" style="margin-top:8px">El fondo de '+fmt(o.fondo)+' queda siempre aparte.</div><a class="cbtn" style="display:inline-block;margin-top:10px;cursor:pointer" onclick="kTog(9)">'+(KO[9]?'Ocultar':'Ver')+' mes a mes</a>'+
+  (KO[9]?'<table class="cmp" style="margin-top:8px"><tr><th>Mes</th><th>Cuota</th><th>Ahorro acumulado</th></tr>'+K.mes.map(function(m){return '<tr><td>'+kMes(m.i)+(m.ev?'<br><b class="ok">'+m.ev+'</b>':'')+'</td><td>'+(m.q?fmt(m.q):'–')+'</td><td>'+fmt(m.bal)+'</td></tr>'}).join('')+'</table>':'')+'</div>';
+  var m=o.ahorro-K.qT, mt=o.ahorro-T.qT;
+  h+='<div class="grid2"><div class="card kpi"><div class="muted">Cuota solo lote</div><div class="n">'+fmt(K.qL)+'</div><span class="pill">con condominio</span></div><div class="card kpi"><div class="muted">Cuota lote y casa</div><div class="n">'+fmt(K.qT)+'</div><span class="pill '+(K.qT<=o.tope?'':'warn')+'">Tope '+fmt(o.tope)+'</span></div></div>';
+  var row=function(l,a,b,ka,kb){return '<tr><td>'+l+'</td><td'+(ka<kb?' class="w"':'')+'>'+a+'</td><td'+(kb<ka?' class="w"':'')+'>'+b+'</td></tr>'}, big=function(x){return x==null?1e9:x}, s=function(x){return x<0?'−'+fmt(-x):fmt(x)};
+  var dif=T.qT-K.qT, iguales=Math.max(0,o.m2-dif/(annu(1,o.tasa/1200,o.plazo*12)+KSEG)/(1-o.primaCasa/100)/(o.costo*(1+o.imprev/100)));
+  h+='<div class="card"><h3>Kirë o Tramonta: la plata</h3><div class="muted">La misma casa de '+o.m2+' m² en los dos lotes. No es la casa de 70 m² del plan de Tramonta, que no incluye cochera ni imprevistos.</div><table class="cmp" style="margin-top:8px"><tr><th></th><th>Kirë</th><th>Tramonta</th></tr>'+
+  row('Efectivo que falta pagar por el lote',fmt(K.lote),fmt(T.lote),K.lote,T.lote)+row('Firman el lote',f(K.fl),f(T.fl),big(K.fl),big(T.fl))+row('Cuota solo lote',fmt(K.qL),fmt(T.qL),K.qL,T.qL)+row('Firman la casa',f(K.fc),f(T.fc),big(K.fc),big(T.fc))+row('Se pasan',f(K.fm),f(T.fm),big(K.fm),big(T.fm))+row('Cuota lote y casa',fmt(K.qT),fmt(T.qT),K.qT,T.qT)+row('Les queda al mes para ahorrar',s(m),s(mt),-m,-mt)+row('Deuda total',fmt(K.deuda),fmt(T.deuda),K.deuda,T.deuda)+'</table>'+
+  '<div class="alert" style="margin:12px 0 0">'+(dif>0?'Vivir en Tramonta cuesta <b>'+fmt(dif)+' más al mes</b>. Para pagar lo mismo que en Kirë, la casa allá tendría unos <b>'+Math.round(iguales)+' m²</b>.':'Con estos números, Tramonta cuesta <b>'+fmt(-dif)+' menos al mes</b>.')+'</div></div>';
+  var vs=[['Vecinos pronto','Tramonta','2 de 18 lotes ya mueven tierra. En Kirë puede haber más inversionistas. A favor: su casa no estaría lista hasta '+f(K.fm)+'.'],['La zona que aman','Tramonta','Heredia, el atardecer y la familia cerca. Kirë queda a unos 45 minutos, según el catálogo.'],['Terreno y naturaleza','Kirë','368 m² más, montaña y áreas protegidas.'],['Certeza de que salga','Tramonta','Kirë ya se atrasó cerca de un año y depende del agua.']];
+  h+='<div class="card"><h3>Lo que no es plata</h3>'+vs.map(function(x){return '<div class="vs"><div class="row"><b>'+x[0]+'</b><span class="pill" style="white-space:nowrap">'+x[1]+'</span></div><div class="muted" style="margin-top:4px">'+x[2]+'</div></div>'}).join('')+'</div>';
+  document.getElementById('kout').innerHTML=h;
+}
 
 (__vuelta||Promise.resolve()).then(function(){ if(localStorage.getItem('trToken')) google.script.run.withSuccessHandler(function(d){D=d;render()}).withFailureHandler(function(e){document.getElementById('app').innerHTML='<div class="loading">No pude cargar: '+esc(e.message)+'</div>'}).getData(); else pedirLogin(); });
 </script>
